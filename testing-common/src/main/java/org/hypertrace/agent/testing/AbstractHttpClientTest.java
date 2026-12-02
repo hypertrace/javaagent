@@ -266,22 +266,16 @@ public abstract class AbstractHttpClientTest extends AbstractInstrumenterTest {
     Assertions.assertEquals(200, response.statusCode);
     Assertions.assertEquals(body, response.body);
 
+    // Always wait for every span of this request, even when the capture is not asserted. A
+    // multipart request is now captured by default, so its response body is exported as an extra
+    // span. If it arrives after the next test's TEST_WRITER.clear(), it is mistaken for that test's
+    // spans and fails it.
     if (!capturesMultipartAsBase64()) {
+      drainExportedSpans();
       return;
     }
     TEST_WRITER.waitForTraces(1);
-    List<List<Span>> traces =
-        TEST_WRITER.waitForSpans(
-            hasResponseBodySpan ? 2 : 1,
-            span ->
-                hasResponseBodySpan
-                    ? span.getKind().equals(Span.SpanKind.SPAN_KIND_SERVER)
-                    : !span.getKind().equals(Span.SpanKind.SPAN_KIND_CLIENT)
-                        || span.getAttributesList().stream()
-                            .noneMatch(
-                                keyValue ->
-                                    keyValue.getKey().equals("http.url")
-                                        && keyValue.getValue().getStringValue().contains("/echo")));
+    List<List<Span>> traces = waitForEchoSpans();
     Assertions.assertEquals(1, traces.size());
     Span clientSpan =
         traces.get(0).stream()
@@ -296,6 +290,33 @@ public abstract class AbstractHttpClientTest extends AbstractInstrumenterTest {
         Base64.getEncoder().withoutPadding().encodeToString(expectedCaptured),
         TEST_WRITER.getAttributesMap(clientSpan).get("http.request.body.base64").getStringValue());
     Assertions.assertNull(TEST_WRITER.getAttributesMap(clientSpan).get("http.request.body"));
+  }
+
+  private List<List<Span>> waitForEchoSpans() throws TimeoutException, InterruptedException {
+    return TEST_WRITER.waitForSpans(
+        hasResponseBodySpan ? 2 : 1,
+        span ->
+            hasResponseBodySpan
+                ? span.getKind().equals(Span.SpanKind.SPAN_KIND_SERVER)
+                : !span.getKind().equals(Span.SpanKind.SPAN_KIND_CLIENT)
+                    || span.getAttributesList().stream()
+                        .noneMatch(
+                            keyValue ->
+                                keyValue.getKey().equals("http.url")
+                                    && keyValue.getValue().getStringValue().contains("/echo")));
+  }
+
+  /**
+   * Waits for the spans of the previous request so they cannot leak into the next test. Not finding
+   * them is fine, there is nothing to assert here.
+   */
+  private void drainExportedSpans() throws InterruptedException {
+    try {
+      TEST_WRITER.waitForTraces(1);
+      waitForEchoSpans();
+    } catch (TimeoutException ignored) {
+      // nothing more to wait for
+    }
   }
 
   @Test
