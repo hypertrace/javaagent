@@ -6,6 +6,7 @@ plugins {
 
 val versions: Map<String, String> by extra
 val jacksonVersion: String = versions["jackson"]!!
+val jacksonAnnotationsVersion: String = versions["jackson_annotations"]!!
 
 configurations {
     create("otelInstJacksonOverlay") {
@@ -22,7 +23,7 @@ dependencies {
     implementation("io.opentelemetry.javaagent", "opentelemetry-javaagent", version = "${versions["opentelemetry_java_agent_all"]}")
     implementation(project(":filter-api"))
 
-    add("otelInstJacksonOverlay", "com.fasterxml.jackson.core:jackson-annotations:$jacksonVersion")
+    add("otelInstJacksonOverlay", "com.fasterxml.jackson.core:jackson-annotations:$jacksonAnnotationsVersion")
     add("otelInstJacksonOverlay", "com.fasterxml.jackson.core:jackson-core:$jacksonVersion")
     add("otelInstJacksonOverlay", "com.fasterxml.jackson.core:jackson-databind:$jacksonVersion")
     add("otelInstJacksonOverlay", "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:$jacksonVersion")

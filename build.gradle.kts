@@ -65,7 +65,8 @@ subprojects {
         "opentelemetry_gradle_plugin" to "1.33.0-alpha",
         "byte_buddy" to "1.12.10",
         "slf4j" to "2.0.7",
-        "jackson" to "2.21.10"
+        "jackson" to "2.21.10",
+        "jackson_annotations" to "2.21"
     ))
   }
 
